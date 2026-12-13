@@ -1,0 +1,30 @@
+package file
+
+public extern func fileExistsNative(path: string) -> int as "sdk_file_exists"
+public extern func pathSeparatorNative() -> string as "sdk_path_separator"
+
+public func Read(path: string) -> string {
+    return read_file(path)
+}
+
+public func Write(path: string, value: string) -> void {
+    write_file(path, value)
+}
+
+public func Exists(path: string) -> bool {
+    return fileExistsNative(path) != 0
+}
+
+public func Separator() -> string {
+    return pathSeparatorNative()
+}
+
+public func Join(left: string, right: string) -> string {
+    if (len(left) == 0) { return right }
+    if (len(right) == 0) { return left }
+    var separator: string = Separator()
+    if (char_at(left, len(left) - 1) == separator) {
+        return left + right
+    }
+    return left + separator + right
+}

@@ -1,0 +1,75 @@
+package toml
+
+public type Config struct {
+    ProjectName string
+    SDK string
+    Version string
+}
+
+func trim(text: string) -> string {
+    var start: int = 0
+    var finish: int = len(text)
+    while (start < finish && (char_at(text, start) == " " ||
+        char_at(text, start) == "\t")) {
+        start = start + 1
+    }
+    while (finish > start && (char_at(text, finish - 1) == " " ||
+        char_at(text, finish - 1) == "\t" ||
+        char_at(text, finish - 1) == "\r")) {
+        finish = finish - 1
+    }
+    return slice(text, start, finish)
+}
+
+func starts_with(text: string, prefix: string) -> bool {
+    if (len(text) < len(prefix)) {
+        return false
+    }
+    return slice(text, 0, len(prefix)) == prefix
+}
+
+func quoted_value(line: string) -> string {
+    var first: int = 0
+    while (first < len(line) && char_at(line, first) != "\"") {
+        first = first + 1
+    }
+    if (first >= len(line)) {
+        return ""
+    }
+    var last: int = first + 1
+    while (last < len(line) && char_at(line, last) != "\"") {
+        last = last + 1
+    }
+    if (last >= len(line)) {
+        return ""
+    }
+    return slice(line, first + 1, last)
+}
+
+public func Parse(text: string) -> Config {
+    var result: Config = Config{ProjectName: "", SDK: "", Version: ""}
+    var section: string = ""
+    var line_start: int = 0
+    var position: int = 0
+    while (position <= len(text)) {
+        if (position == len(text) || char_at(text, position) == "\n") {
+            var line: string = trim(slice(text, line_start, position))
+            if (len(line) > 0 && char_at(line, 0) != "#") {
+                if (line == "[PROJECT]") {
+                    section = "PROJECT"
+                } else if (line == "[SDK]") {
+                    section = "SDK"
+                } else if (section == "PROJECT" && starts_with(line, "name")) {
+                    result.ProjectName = quoted_value(line)
+                } else if (section == "SDK" && starts_with(line, "sdk")) {
+                    result.SDK = quoted_value(line)
+                } else if (section == "SDK" && starts_with(line, "version")) {
+                    result.Version = quoted_value(line)
+                }
+            }
+            line_start = position + 1
+        }
+        position = position + 1
+    }
+    return result
+}

@@ -1,0 +1,155 @@
+package http
+
+import "com.nova/net"
+
+public extern func tlsRequestNative(host: string, port: int,
+    request: string) -> string as "sdk_tls_request"
+
+func find(text: string, wanted: string) -> int {
+    var index: int = 0
+    while (index + len(wanted) <= len(text)) {
+        if (slice(text, index, index + len(wanted)) == wanted) {
+            return index
+        }
+        index = index + 1
+    }
+    return -1
+}
+
+func decimal(value: int) -> string {
+    if (value == 0) { return "0" }
+    var digits: string = "0123456789"
+    var result: string = ""
+    while (value > 0) {
+        result = char_at(digits, value % 10) + result
+        value = value / 10
+    }
+    return result
+}
+
+func urlhost(url: string) -> string {
+    var start: int = find(url, "://")
+    if (start >= 0) { start = start + 3 } else { start = 0 }
+    var finish: int = find(slice(url, start, len(url)), "/")
+    if (finish < 0) { finish = len(url) } else { finish = start + finish }
+    var host_port: string = slice(url, start, finish)
+    var colon: int = find(host_port, ":")
+    if (colon >= 0) { return slice(host_port, 0, colon) }
+    return host_port
+}
+
+func urlport(url: string) -> int {
+    var start: int = find(url, "://")
+    var scheme: string = "http"
+    if (start >= 0) {
+        scheme = slice(url, 0, start)
+        start = start + 3
+    } else {
+        start = 0
+    }
+    var finish: int = find(slice(url, start, len(url)), "/")
+    if (finish < 0) { finish = len(url) } else { finish = start + finish }
+    var host_port: string = slice(url, start, finish)
+    var colon: int = find(host_port, ":")
+    if (colon < 0) {
+        if (scheme == "https") { return 443 }
+        return 80
+    }
+    var port_text: string = slice(host_port, colon + 1, len(host_port))
+    var result: int = 0
+    var index: int = 0
+    while (index < len(port_text)) {
+        var digit: string = char_at(port_text, index)
+        var value: int = 0
+        if (digit == "1") { value = 1 }
+        if (digit == "2") { value = 2 }
+        if (digit == "3") { value = 3 }
+        if (digit == "4") { value = 4 }
+        if (digit == "5") { value = 5 }
+        if (digit == "6") { value = 6 }
+        if (digit == "7") { value = 7 }
+        if (digit == "8") { value = 8 }
+        if (digit == "9") { value = 9 }
+        result = result * 10 + value
+        index = index + 1
+    }
+    return result
+}
+
+func urlpath(url: string) -> string {
+    var start: int = find(url, "://")
+    if (start >= 0) { start = start + 3 } else { start = 0 }
+    var slash: int = find(slice(url, start, len(url)), "/")
+    if (slash < 0) { return "/" }
+    return slice(url, start + slash, len(url))
+}
+
+func ishttps(url: string) -> bool {
+    return find(url, "https://") == 0
+}
+
+public func Get(url: string) -> string {
+    var host: string = urlhost(url)
+    var port: int = urlport(url)
+    var path: string = urlpath(url)
+    var request: string = "GET " + path + " HTTP/1.1\r\nHost: " + host +
+        "\r\nConnection: close\r\n\r\n"
+    if (ishttps(url)) {
+        return http.tlsRequestNative(host, port, request)
+    }
+    var connection: int = net.Connect(host, port)
+    net.Send(connection, request)
+    var response: string = net.Receive(connection)
+    net.Close(connection)
+    return response
+}
+
+public func Post(url: string, body: string) -> string {
+    var host: string = urlhost(url)
+    var port: int = urlport(url)
+    var path: string = urlpath(url)
+    var request: string = "POST " + path + " HTTP/1.1\r\nHost: " + host +
+        "\r\nContent-Length: " + decimal(len(body)) +
+        "\r\nConnection: close\r\n\r\n" + body
+    if (ishttps(url)) {
+        return http.tlsRequestNative(host, port, request)
+    }
+    var connection: int = net.Connect(host, port)
+    net.Send(connection, request)
+    var response: string = net.Receive(connection)
+    net.Close(connection)
+    return response
+}
+
+public func StatusCode(response: string) -> int {
+    var first_space: int = find(response, " ")
+    if (first_space < 0) { return 0 }
+    var second_space: int = find(slice(response, first_space + 1, len(response)), " ")
+    if (second_space < 0) { return 0 }
+    second_space = first_space + 1 + second_space
+    var code_text: string = slice(response, first_space + 1, second_space)
+    var result: int = 0
+    var index: int = 0
+    while (index < len(code_text)) {
+        var digit: string = char_at(code_text, index)
+        var value: int = 0
+        if (digit == "1") { value = 1 }
+        if (digit == "2") { value = 2 }
+        if (digit == "3") { value = 3 }
+        if (digit == "4") { value = 4 }
+        if (digit == "5") { value = 5 }
+        if (digit == "6") { value = 6 }
+        if (digit == "7") { value = 7 }
+        if (digit == "8") { value = 8 }
+        if (digit == "9") { value = 9 }
+        result = result * 10 + value
+        index = index + 1
+    }
+    return result
+}
+
+public func Body(response: string) -> string {
+    var separator: int = find(response, "\r\n\r\n")
+    if (separator < 0) { return "" }
+    return slice(response, separator + 4, len(response))
+}

@@ -1,0 +1,22 @@
+package net
+
+public extern func netConnectNative(host: string, port: int) -> int as "sdk_net_connect"
+public extern func netSendNative(handle: int, data: string) -> int as "sdk_net_send"
+public extern func netReceiveNative(handle: int) -> string as "sdk_net_receive"
+public extern func netCloseNative(handle: int) -> void as "sdk_net_close"
+
+public func Connect(host: string, port: int) -> int {
+    return netConnectNative(host, port)
+}
+
+public func Send(connection: int, data: string) -> int {
+    return netSendNative(connection, data)
+}
+
+public func Receive(connection: int) -> string {
+    return netReceiveNative(connection)
+}
+
+public func Close(connection: int) -> void {
+    netCloseNative(connection)
+}

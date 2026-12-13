@@ -1,0 +1,106 @@
+package json
+
+// Small dependency-free helpers for JSON objects. The module returns raw
+// field text instead of imposing a fixed AST model, so CLI tools can layer
+// their own structs on top while the SDK evolves.
+
+public func index_of(text: string, wanted: string, start: int) -> int {
+    var position: int = start
+    while (position + len(wanted) <= len(text)) {
+        if (slice(text, position, position + len(wanted)) == wanted) {
+            return position
+        }
+        position = position + 1
+    }
+    return -1
+}
+
+public func trim_left(text: string, start: int) -> int {
+    var position: int = start
+    while (position < len(text)) {
+        var current: string = char_at(text, position)
+        if (current == " " || current == "\t" || current == "\r" ||
+            current == "\n") {
+            position = position + 1
+        } else {
+            return position
+        }
+    }
+    return position
+}
+
+public func RawField(text: string, key: string) -> string {
+    var marker: string = "\"" + key + "\""
+    var key_position: int = -1
+    var marker_scan: int = 0
+    while (marker_scan + len(marker) <= len(text)) {
+        if (slice(text, marker_scan, marker_scan + len(marker)) == marker) {
+            key_position = marker_scan
+            break
+        }
+        marker_scan = marker_scan + 1
+    }
+    if (key_position < 0) { return "" }
+    var colon: int = key_position + len(marker)
+    while (colon < len(text) && char_at(text, colon) != ":") {
+        colon = colon + 1
+    }
+    if (colon < 0) { return "" }
+    var value_start: int = colon + 1
+    while (value_start < len(text)) {
+        var spacing: string = char_at(text, value_start)
+        if (spacing == " " || spacing == "\t" || spacing == "\r" ||
+            spacing == "\n") {
+            value_start = value_start + 1
+        } else {
+            break
+        }
+    }
+    var value_end: int = value_start
+    var quoted: bool = value_start < len(text) &&
+        char_at(text, value_start) == "\""
+    if (quoted) {
+        value_end = value_start + 1
+        while (value_end < len(text)) {
+            if (char_at(text, value_end) == "\\") {
+                value_end = value_end + 2
+            } else if (char_at(text, value_end) == "\"") {
+                value_end = value_end + 1
+                break
+            } else {
+                value_end = value_end + 1
+            }
+        }
+    } else {
+        while (value_end < len(text)) {
+            var current: string = char_at(text, value_end)
+            if (current == "," || current == "}" || current == "\n") {
+                break
+            }
+            value_end = value_end + 1
+        }
+        while (value_end > value_start &&
+            (char_at(text, value_end - 1) == " " ||
+             char_at(text, value_end - 1) == "\t" ||
+             char_at(text, value_end - 1) == "\r")) {
+            value_end = value_end - 1
+        }
+    }
+    return slice(text, value_start, value_end)
+}
+
+public func StringField(text: string, key: string) -> string {
+    var raw: string = RawField(text, key)
+    if (len(raw) < 2 || char_at(raw, 0) != "\"") { return "" }
+    return slice(raw, 1, len(raw) - 1)
+}
+
+public func NumberField(text: string, key: string) -> string {
+    var raw: string = RawField(text, key)
+    if (len(raw) > 0 && char_at(raw, 0) == "\"") { return "" }
+    return raw
+}
+
+public func HasField(text: string, key: string) -> bool {
+    return len(RawField(text, key)) > 0
+}
